@@ -1,0 +1,83 @@
+# Review copy of the owner's public build-only workflow.
+# Native products and logs stay in the private game repository.
+name: Package verified iPhone 0.62 native products
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: private-unity-iphone-0.62
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.repository == 'kokasikhorik-bot/rust-mobile-ios-runner' && github.actor == 'kokasikhorik-bot'
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    env:
+      GH_REPO: kokasikhorik-bot/rust-animation-lab
+      EXPORTED_SOURCE: 57f8c29f0902fb8297c47d2dbb0c6cbcb997563e
+      XCODE_RELEASE: unity-xcode-0.62
+      IPA_RELEASE: unity-ios-v0.62.0-build72
+      NATIVE_ARCHIVE: RustMobile-Unity-0.62-public-run-47420637778-products.tar.gz
+      NATIVE_SHA256: f47fd5ecc84e8082d816c6664c6274eb07c4f0d290b115d1d8d1f3a79b4e4af8
+    steps:
+      - name: Fetch pinned private packaging tools
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: kokasikhorik-bot/rust-animation-lab
+          ref: 57f8c29f0902fb8297c47d2dbb0c6cbcb997563e
+          token: ${{ secrets.RUST_BUILD_TOKEN }}
+          sparse-checkout: unity/Tools
+          persist-credentials: false
+          fetch-depth: 1
+          path: private-tools
+      - name: Verify packaging contract
+        run: python3 private-tools/unity/Tools/test_package_ipa.py -v
+      - name: Verify preserved native compilation and package IPA
+        env:
+          GH_TOKEN: ${{ secrets.RUST_BUILD_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native-archive" "$RUNNER_TEMP/native-products"
+          gh release download "$XCODE_RELEASE" --repo "$GH_REPO" --pattern "$NATIVE_ARCHIVE" \
+            --dir "$RUNNER_TEMP/native-archive" > "$RUNNER_TEMP/unity-repackage.log" 2>&1
+          cd "$RUNNER_TEMP/native-archive"
+          echo "$NATIVE_SHA256  $NATIVE_ARCHIVE" | shasum -a 256 -c - >> "$RUNNER_TEMP/unity-repackage.log" 2>&1
+          tar -xzf "$NATIVE_ARCHIVE" -C "$RUNNER_TEMP/native-products"
+          cd "$GITHUB_WORKSPACE"
+          python3 private-tools/unity/Tools/package_ipa.py \
+            "$RUNNER_TEMP/native-products" "$RUNNER_TEMP/unity-package" \
+            --version 0.62.0 --build 62 >> "$RUNNER_TEMP/unity-repackage.log" 2>&1
+          cd "$RUNNER_TEMP/unity-package"
+          ditto -c -k --sequesterRsrc --keepParent Payload RustMobile-Unity-0.62-unsigned.ipa
+          ipa="$RUNNER_TEMP/unity-package/RustMobile-Unity-0.62-unsigned.ipa"
+          digest=$(shasum -a 256 "$ipa" | cut -d ' ' -f 1)
+          bytes=$(stat -f%z "$ipa")
+          python3 "$GITHUB_WORKSPACE/private-tools/unity/Tools/verify_downloaded_ipa.py" \
+            "$ipa" --version 0.62.0 --build 62 --sha256 "$digest" --bytes "$bytes" \
+            >> "$RUNNER_TEMP/unity-repackage.log" 2>&1
+          echo 'Verified preserved native products and final device IPA.'
+      - name: Publish verified IPA in the private game repository
+        env:
+          GH_TOKEN: ${{ secrets.RUST_BUILD_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$IPA_RELEASE" \
+            "$RUNNER_TEMP/unity-package/RustMobile-Unity-0.62-unsigned.ipa" \
+            --repo "$GH_REPO" --verify-tag --target "$EXPORTED_SOURCE" --prerelease \
+            --title 'Unity iPhone prototype 0.62 — build 72' \
+            --notes 'Native Xcode compilation succeeded in run 47420637778. Preserved products were verified by SHA256 and packaged with the correct build 62. Unsigned IPA; physical iPhone testing remains pending.'
+      - name: Save private packaging diagnostics
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.RUST_BUILD_TOKEN }}
+        shell: bash
+        run: |
+          if test -f "$RUNNER_TEMP/unity-repackage.log"; then
+            target="$RUNNER_TEMP/private-unity-repackage-public-run-${GITHUB_RUN_ID}.log"
+            cp "$RUNNER_TEMP/unity-repackage.log" "$target"
+            gh release upload "$XCODE_RELEASE" "$target" --repo "$GH_REPO"
+          fi
