@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: private-unity-iphone-0.79.3-safe
+  group: private-unity-iphone-0.79.4-safe
   cancel-in-progress: false
 
 jobs:
@@ -23,15 +23,15 @@ jobs:
     timeout-minutes: 45
     env:
       GH_REPO: kokasikhorik-bot/rust-animation-lab
-      EXPORTED_SOURCE: c8f7063fd5254ae8fb4f0440df8f801088fabe08
-      XCODE_RELEASE: unity-xcode-0.79.3
-      IPA_RELEASE: unity-ios-v0.79.3-build85
+      EXPORTED_SOURCE: 76b3116d7519d1eb32a2dbff73d4837e56f939e0
+      XCODE_RELEASE: unity-xcode-0.79.4
+      IPA_RELEASE: unity-ios-v0.79.4-build86
     steps:
       - name: Fetch pinned private packaging tools
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           repository: kokasikhorik-bot/rust-animation-lab
-          ref: c8f7063fd5254ae8fb4f0440df8f801088fabe08
+          ref: 76b3116d7519d1eb32a2dbff73d4837e56f939e0
           token: ${{ secrets.RUST_BUILD_TOKEN }}
           sparse-checkout: unity/Tools
           persist-credentials: false
@@ -44,7 +44,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: kokasikhorik-bot/rust-animation-lab
-          ref: 49b8d2f203a492b0017e40e82b5b93603849775e
+          ref: bdd8d21ff620f8917809f4f54500ccc7c11ec303
           token: ${{ secrets.RUST_BUILD_TOKEN }}
           path: private-export
           persist-credentials: false
@@ -79,11 +79,11 @@ jobs:
           set -euo pipefail
           python3 private-tools/unity/Tools/package_ipa.py \
             "$RUNNER_TEMP/unity-products" "$RUNNER_TEMP/unity-package" \
-            --version 0.79.3 --build 85 \
+            --version 0.79.4 --build 86 \
             > "$RUNNER_TEMP/unity-package.log" 2>&1
           cd "$RUNNER_TEMP/unity-package"
-          ditto -c -k --sequesterRsrc --keepParent Payload RustMobile-Unity-0.79.3-unsigned.ipa
-          shasum -a 256 RustMobile-Unity-0.79.3-unsigned.ipa
+          ditto -c -k --sequesterRsrc --keepParent Payload RustMobile-Unity-0.79.4-unsigned.ipa
+          shasum -a 256 RustMobile-Unity-0.79.4-unsigned.ipa
       - name: Publish IPA in the private game repository
         env:
           GH_TOKEN: ${{ secrets.RUST_BUILD_TOKEN }}
@@ -91,10 +91,10 @@ jobs:
         run: |
           set -euo pipefail
           gh release create "$IPA_RELEASE" \
-            "$RUNNER_TEMP/unity-package/RustMobile-Unity-0.79.3-unsigned.ipa" \
+            "$RUNNER_TEMP/unity-package/RustMobile-Unity-0.79.4-unsigned.ipa" \
             --repo "$GH_REPO" --target "$EXPORTED_SOURCE" --prerelease \
-            --title 'Unity iPhone 0.79.3 — build 85' \
-            --notes 'Source c8f7063fd5254ae8fb4f0440df8f801088fabe08, version 0.79.3 build 85. Saved projectile contacts on doors, correct double-door leaf restoration, safe target removal and player collision setup. Unsigned IPA requires personal signing. Physical iPhone testing remains pending.'
+            --title 'Unity iPhone 0.79.4 — build 86' \
+            --notes 'Source 76b3116d7519d1eb32a2dbff73d4837e56f939e0, version 0.79.4 build 86. Inventory and container layout, blurred scene background, corrected optic mounts, animated weapon laser direction, module transfers and sprint during reload. Unsigned IPA requires personal signing. Physical iPhone testing remains pending.'
       - name: Preserve IPA if publication failed
         if: failure()
         continue-on-error: true
@@ -103,17 +103,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if test -f "$RUNNER_TEMP/unity-package/RustMobile-Unity-0.79.3-unsigned.ipa"; then
-            cp "$RUNNER_TEMP/unity-package/RustMobile-Unity-0.79.3-unsigned.ipa" \
-              "$RUNNER_TEMP/RustMobile-Unity-0.79.3-public-run-${GITHUB_RUN_ID}-unsigned.ipa"
+          if test -f "$RUNNER_TEMP/unity-package/RustMobile-Unity-0.79.4-unsigned.ipa"; then
+            cp "$RUNNER_TEMP/unity-package/RustMobile-Unity-0.79.4-unsigned.ipa" \
+              "$RUNNER_TEMP/RustMobile-Unity-0.79.4-public-run-${GITHUB_RUN_ID}-unsigned.ipa"
             gh release upload "$XCODE_RELEASE" \
-              "$RUNNER_TEMP/RustMobile-Unity-0.79.3-public-run-${GITHUB_RUN_ID}-unsigned.ipa" --repo "$GH_REPO"
+              "$RUNNER_TEMP/RustMobile-Unity-0.79.4-public-run-${GITHUB_RUN_ID}-unsigned.ipa" --repo "$GH_REPO"
           elif test -d "$RUNNER_TEMP/unity-products" && \
                find "$RUNNER_TEMP/unity-products" -maxdepth 1 -name '*.app' -print -quit | grep -q .; then
-            tar -czf "$RUNNER_TEMP/RustMobile-Unity-0.79.3-public-run-${GITHUB_RUN_ID}-products.tar.gz" \
+            tar -czf "$RUNNER_TEMP/RustMobile-Unity-0.79.4-public-run-${GITHUB_RUN_ID}-products.tar.gz" \
               -C "$RUNNER_TEMP/unity-products" .
             gh release upload "$XCODE_RELEASE" \
-              "$RUNNER_TEMP/RustMobile-Unity-0.79.3-public-run-${GITHUB_RUN_ID}-products.tar.gz" --repo "$GH_REPO"
+              "$RUNNER_TEMP/RustMobile-Unity-0.79.4-public-run-${GITHUB_RUN_ID}-products.tar.gz" --repo "$GH_REPO"
           fi
       - name: Save diagnostics in the private game repository
         if: always()
