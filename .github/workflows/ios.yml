@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: private-unity-iphone-0.79.2
+  group: private-unity-iphone-0.79.2-safe
   cancel-in-progress: false
 
 jobs:
@@ -68,7 +68,7 @@ jobs:
             -scheme Unity-iPhone -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/unity-derived" \
             "CONFIGURATION_BUILD_DIR=$RUNNER_TEMP/unity-products" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' DEVELOPMENT_TEAM='' -jobs 3 build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' DEVELOPMENT_TEAM='' -jobs 2 build \
             > "$RUNNER_TEMP/unity-xcodebuild.log" 2>&1 || {
               echo 'Xcode build failed. Diagnostics are saved to the private export release.'
               exit 1
